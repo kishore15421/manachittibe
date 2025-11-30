@@ -1,0 +1,269 @@
+generator client {
+  provider = "prisma-client-js"
+  engineType = "binary"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Tenant {
+  id             String          @id @default(cuid())
+  name           String
+  slug           String          @unique
+  logoUrl        String?
+  stateId        String?
+  districtId     String?
+  pincodeId      String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  users          User[]
+  groups         Group[]
+  subscriptions  Subscription[]
+  memberships    Membership[]
+  collections    Collection[]
+  auctions       Auction[]
+  bids           Bid[]
+  ledgerEntries  LedgerEntry[]
+  notifications  Notification[]
+  winners        Winner[]
+  paymentRequests PaymentRequest[]
+  state          State?          @relation(fields: [stateId], references: [id])
+  district       District?       @relation(fields: [districtId], references: [id])
+  pincode        Pincode?        @relation(fields: [pincodeId], references: [id])
+}
+
+model User {
+  id            String         @id @default(cuid())
+  tenantId      String?
+  email         String         @unique
+  passwordHash  String
+  role          String
+  isActive      Boolean        @default(true)
+  displayName   String?
+  phone         String?
+  avatarUrl     String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  tenant        Tenant?        @relation(fields: [tenantId], references: [id])
+  memberships   Membership[]
+  notifications Notification[]
+  paymentRequestsCreated  PaymentRequest[] @relation("PaymentRequestsCreated")
+  paymentRequestsReviewed PaymentRequest[] @relation("PaymentRequestsReviewed")
+}
+
+model Group {
+  id                  String         @id @default(cuid())
+  tenantId            String
+  name                String
+  code                String?
+  monthlyContribution Int
+  chitAmount          Int
+  modelType           String
+  status              String         @default("ACTIVE")
+  photoUrl            String?
+  paymentCashEnabled  Boolean        @default(true)
+  paymentUpiId        String?
+  paymentUpiNumber    String?
+  paymentScannerUrl   String?
+  chitDate            DateTime       @default(now())
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+  tenant              Tenant         @relation(fields: [tenantId], references: [id])
+  memberships         Membership[]
+  collections         Collection[]
+  auctions            Auction[]
+  ledgerEntries       LedgerEntry[]
+  paymentRequests     PaymentRequest[]
+}
+
+model Membership {
+  id           String         @id @default(cuid())
+  tenantId     String
+  groupId      String
+  userId       String
+  joinMonth    String
+  isActive     Boolean        @default(true)
+  tenant       Tenant         @relation(fields: [tenantId], references: [id])
+  group        Group          @relation(fields: [groupId], references: [id])
+  user         User           @relation(fields: [userId], references: [id])
+  collections  Collection[]
+  bids         Bid[]
+  ledgerEntries LedgerEntry[]
+  winners      Winner[]
+  paymentRequests PaymentRequest[]
+}
+
+model Collection {
+  id            String        @id @default(cuid())
+  tenantId      String
+  groupId       String
+  membershipId  String
+  periodMonth   String
+  amountDue     Int
+  amountPaid    Int           @default(0)
+  status        String
+  collectedAt   DateTime?
+  tenant        Tenant        @relation(fields: [tenantId], references: [id])
+  group         Group         @relation(fields: [groupId], references: [id])
+  membership    Membership    @relation(fields: [membershipId], references: [id])
+
+  @@unique([membershipId, periodMonth])
+}
+
+model Auction {
+  id           String        @id @default(cuid())
+  tenantId     String
+  groupId      String
+  periodMonth  String
+  status       String
+  createdAt    DateTime      @default(now())
+  closedAt     DateTime?
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  group        Group         @relation(fields: [groupId], references: [id])
+  bids         Bid[]
+  winner       Winner?
+}
+
+model Bid {
+  id            String        @id @default(cuid())
+  tenantId      String
+  auctionId     String
+  membershipId  String
+  bidAmount     Int
+  createdAt     DateTime      @default(now())
+  tenant        Tenant        @relation(fields: [tenantId], references: [id])
+  auction       Auction       @relation(fields: [auctionId], references: [id])
+  membership    Membership    @relation(fields: [membershipId], references: [id])
+}
+
+model Winner {
+  id                 String       @id @default(cuid())
+  tenantId           String
+  auctionId          String       @unique
+  membershipId       String
+  winAmount          Int
+  interestAmount     Int
+  payoutMonth        String
+  tenant             Tenant       @relation(fields: [tenantId], references: [id])
+  auction            Auction      @relation(fields: [auctionId], references: [id])
+  membership         Membership   @relation(fields: [membershipId], references: [id])
+}
+
+model LedgerEntry {
+  id            String        @id @default(cuid())
+  tenantId      String
+  groupId       String
+  membershipId  String?
+  type          String
+  amount        Int
+  periodMonth   String?
+  note          String?
+  createdAt     DateTime      @default(now())
+  tenant        Tenant        @relation(fields: [tenantId], references: [id])
+  group         Group         @relation(fields: [groupId], references: [id])
+  membership    Membership?   @relation(fields: [membershipId], references: [id])
+}
+
+model Notification {
+  id          String      @id @default(cuid())
+  tenantId    String
+  userId      String
+  type        String
+  payloadJson String
+  isRead      Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  user        User        @relation(fields: [userId], references: [id])
+}
+
+model Subscription {
+  id                    String   @id @default(cuid())
+  tenantId              String?
+  planCode              String
+  status                String
+  startedAt             DateTime
+  expiresAt             DateTime?
+  upToGroups            Int      @default(0)
+  upToMembers           Int      @default(0)
+  subscriptionAmount    Int      @default(0)
+  perMemberAmount       Int?
+  externalCustomerId    String?
+  externalSubscriptionId String?
+  tenant                Tenant?  @relation(fields: [tenantId], references: [id])
+  popular               Boolean  @default(false)
+}
+
+model PaymentStatus {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  code        String   @unique
+  description String?
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model State {
+  id         String     @id @default(cuid())
+  name       String
+  code       String     @unique
+  districts  District[]
+  tenants    Tenant[]
+}
+
+model District {
+  id        String     @id @default(cuid())
+  name      String
+  code      String?
+  stateId   String
+  state     State      @relation(fields: [stateId], references: [id])
+  pincodes  Pincode[]
+  tenants   Tenant[]
+
+  @@unique([stateId, name])
+}
+
+model Pincode {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  districtId  String
+  district    District  @relation(fields: [districtId], references: [id])
+  tenants     Tenant[]
+  operationalAreas OperationalArea[]
+}
+
+model PaymentRequest {
+  id               String      @id @default(cuid())
+  tenantId         String
+  groupId          String
+  membershipId     String
+  periodMonth      String
+  amount           Int
+  method           String
+  status           String      @default("PENDING")
+  utrNumber        String?
+  remark           String?
+  screenshotUrl    String?
+  createdById      String
+  reviewedById     String?
+  reviewedAt       DateTime?
+  rejectionReason  String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  tenant           Tenant      @relation(fields: [tenantId], references: [id])
+  group            Group       @relation(fields: [groupId], references: [id])
+  membership       Membership  @relation(fields: [membershipId], references: [id])
+  createdBy        User        @relation("PaymentRequestsCreated", fields: [createdById], references: [id])
+  reviewedBy       User?       @relation("PaymentRequestsReviewed", fields: [reviewedById], references: [id])
+}
+
+model OperationalArea {
+  id         String   @id @default(cuid())
+  name       String
+  code       String?
+  pincodeId  String
+  pincode    Pincode  @relation(fields: [pincodeId], references: [id])
+
+  @@unique([pincodeId, name])
+}
